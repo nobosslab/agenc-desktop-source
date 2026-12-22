@@ -1,4 +1,4 @@
-import { createElement, memo, useMemo, useState, type ReactNode } from "react";
+import { createElement, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import katex from "katex";
 import { parseFragment, type DefaultTreeAdapterMap } from "parse5";
 import "./rich-equation.css";
@@ -19,11 +19,15 @@ const MATH_ATTRIBUTES = new Set([
 ]);
 
 export type EquationResult = { readonly ok: true; readonly node: ReactNode } | { readonly ok: false; readonly reason: string };
+export const COPY_FEEDBACK_RESET_MS = 2000;
 const EQUATION_SOURCE_LIMIT = 8192;
 // maxExpand counts macro invocations, not the tokens each invocation creates.
 // Keep untrusted previews declarative: a short user definition repeated a few
 // hundred times can exhaust the renderer before any output-size check runs.
 const EQUATION_MACRO_PROGRAM = /\\(?:(?:def|gdef|edef|xdef|let|futurelet|newcommand|renewcommand|providecommand|global|long|expandafter|noexpand|csname|endcsname)(?![a-zA-Z@])|[a-zA-Z]*@)/;
+
+type CopyStatus = "copied" | "unavailable";
+type CopyFeedback = { readonly source: string; readonly status: CopyStatus };
 
 /** Render declarative TeX with bounded source, expansion and output. */
 export function renderEquation(source: string, display: boolean): EquationResult {
@@ -69,7 +73,71 @@ export const MathEquation = memo(function MathEquation({ source, display = false
   readonly source: string; readonly display?: boolean;
 }): ReactNode {
   const result = useMemo(() => renderEquation(source, display), [source, display]);
-  const [copyState, setCopyState] = useState("Copy TeX");
+  const [copyFeedback, setCopyFeedback] = useState<CopyFeedback | null>(null);
+  const copyAttemptRef = useRef(0);
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mountedRef = useRef(true);
+
+  const clearResetTimer = () => {
+    if (resetTimerRef.current !== null) {
+      clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      copyAttemptRef.current += 1;
+      clearResetTimer();
+    };
+  }, []);
+
+  useEffect(() => {
+    copyAttemptRef.current += 1;
+    clearResetTimer();
+    setCopyFeedback(current => (current === null ? current : null));
+    return () => {
+      copyAttemptRef.current += 1;
+      clearResetTimer();
+    };
+  }, [source]);
+
+  const activeStatus: CopyStatus | null = copyFeedback && copyFeedback.source === source ? copyFeedback.status : null;
+  const feedbackText = activeStatus === "copied" ? "Copied" : activeStatus === "unavailable" ? "Copy unavailable" : "";
+  const buttonLabel = feedbackText || "Copy TeX";
+
+  const handleCopy = () => {
+    clearResetTimer();
+    const attempt = ++copyAttemptRef.current;
+    const copiedSource = source;
+    const applyFeedback = (status: CopyStatus) => {
+      if (!mountedRef.current || copyAttemptRef.current !== attempt) return;
+      setCopyFeedback({ source: copiedSource, status });
+      clearResetTimer();
+      resetTimerRef.current = setTimeout(() => {
+        resetTimerRef.current = null;
+        if (!mountedRef.current || copyAttemptRef.current !== attempt) return;
+        setCopyFeedback(current => (current?.source === copiedSource ? null : current));
+      }, COPY_FEEDBACK_RESET_MS);
+    };
+
+    const clipboard = typeof navigator !== "undefined" ? navigator.clipboard : undefined;
+    if (!clipboard || typeof clipboard.writeText !== "function") {
+      applyFeedback("unavailable");
+      return;
+    }
+    try {
+      void Promise.resolve(clipboard.writeText(copiedSource)).then(
+        () => applyFeedback("copied"),
+        () => applyFeedback("unavailable"),
+      );
+    } catch {
+      applyFeedback("unavailable");
+    }
+  };
+
   const truncated = source.length > EQUATION_SOURCE_LIMIT;
   const preview = source.slice(0, EQUATION_SOURCE_LIMIT);
   if (!display) return result.ok
@@ -85,9 +153,8 @@ export const MathEquation = memo(function MathEquation({ source, display = false
           {truncated && <p>Preview limited to 8,192 characters. Copy TeX retains the full source.</p>}
           <pre><code>{preview}</code></pre>
         </details>
-        <button type="button" onClick={() => {
-          void navigator.clipboard.writeText(source).then(() => setCopyState("Copied"), () => setCopyState("Copy unavailable"));
-        }}>{copyState}</button>
+        <button type="button" onClick={handleCopy}>{buttonLabel}</button>
+        <span className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{feedbackText}</span>
       </figcaption>
     </figure>
   );

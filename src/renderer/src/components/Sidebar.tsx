@@ -1193,14 +1193,14 @@ export const Sidebar = memo(function Sidebar({
             type="button"
             title={
               attentionCount > 0
-                ? `Activity: ${attentionCount} session${attentionCount === 1 ? "" : "s"} need attention`
+                ? `Activity: ${attentionCount} session${attentionCount === 1 ? " needs" : "s need"} attention`
                 : runningActivityCount > 0
                   ? `Activity: ${runningActivityCount} session${runningActivityCount === 1 ? "" : "s"} running`
                   : "Activity: no new updates"
             }
             aria-label={
               attentionCount > 0
-                ? `Activity, ${attentionCount} session${attentionCount === 1 ? "" : "s"} need attention`
+                ? `Activity, ${attentionCount} session${attentionCount === 1 ? " needs" : "s need"} attention`
                 : runningActivityCount > 0
                   ? `Activity, ${runningActivityCount} session${runningActivityCount === 1 ? "" : "s"} running`
                   : "Activity, no new updates"

@@ -116,6 +116,15 @@ describe("a Codex chat", () => {
     expect(panel()).not.toContain("Account usage 7 day");
     expect(panel()).toContain("Account usage Not reported");
   });
+
+  it("keeps every account window when one has a reset time no Date can hold", () => {
+    const later = Date.UTC(2026, 10, 25, 8);
+    for (const resetsAt of [Infinity, 8.64e15 + 1]) {
+      const shown = outsidePanel("codex", codex, [
+        { id: "bad", label: "5 hour", usedPercent: 40, resetsAt }, { id: "good", label: "30 day", usedPercent: 20, resetsAt: later }]);
+      expect(shown, String(resetsAt)).toContain("Account usage 5 hour 40% used Reset not reported 30 day 20% used Resets Nov");
+    }
+  });
 });
 
 describe("a Claude Code chat", () => {

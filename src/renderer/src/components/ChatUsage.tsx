@@ -34,12 +34,17 @@ export function ChatContextRing({ usage, onOpen, tooltip = false }: {
       onClick={onOpen} {...data}>{ring}{tooltip && <span className="pane-name" aria-hidden="true">{label}</span>}</button>;
 }
 
+/** A reset time a Date can hold. Formatting any other value throws and would take the whole list down. */
+function isResetTime(value: number | undefined): value is number {
+  return typeof value === "number" && Number.isFinite(new Date(value).getTime());
+}
+
 export function PlanWindowList({ windows }: { windows: readonly PlanWindow[] }) {
   return <ul className="plan-windows" aria-label="Account usage">{windows.map(row =>
     <li key={row.id}>
       <div><span>{row.label}</span><span>{row.usedPercent === undefined ? "Not reported" : `${percentage.format(row.usedPercent)}% used`}</span></div>
       {row.usedPercent !== undefined && <Meter label={row.label} value={row.usedPercent} max={100} />}
-      {row.resetsAt !== undefined
+      {isResetTime(row.resetsAt)
         ? <time dateTime={new Date(row.resetsAt).toISOString()}>Resets {time.format(row.resetsAt)}</time>
         : <small>Reset not reported</small>}
     </li>)}</ul>;

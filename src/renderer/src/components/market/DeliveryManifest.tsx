@@ -14,6 +14,14 @@ export interface DeliveryManifestProps {
   onRetry: () => void;
   onRead: (file: DeliveryFile) => Promise<void>;
 }
+
+/** Time left as "1d 2h 5m". Rounds up to whole minutes before splitting, so no part can read 60m or 24h. */
+function timeLeft(ms: number): string {
+  const minutes = Math.ceil(ms / 60_000);
+  const parts = [[Math.floor(minutes / 1440), "d"], [Math.floor(minutes / 60) % 24, "h"], [minutes % 60, "m"]] as const;
+  return parts.filter(([count]) => count > 0).map(([count, unit]) => `${count}${unit}`).join(" ");
+}
+
 export function DeliveryManifest({ text, literal = false, files, previews, repairs, verified, reviewEndsAt, onRetry, onRead }: DeliveryManifestProps) {
   const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(Date.now);
@@ -29,7 +37,7 @@ export function DeliveryManifest({ text, literal = false, files, previews, repai
   }, [reviewEndsAt]);
   return <section aria-label="Delivery manifest" className="market-sheet">
     <h4>Delivered work</h4>
-    {reviewEndsAt !== null && <p>Review by {whenWords(reviewEndsAt)}. {reviewEndsAt > now ? Math.ceil((reviewEndsAt - now) / 60000) + " min remaining." : "The review window has ended."} The job can pay automatically after that time.</p>}
+    {reviewEndsAt !== null && <p>Review by {whenWords(reviewEndsAt)}. {reviewEndsAt > now ? timeLeft(reviewEndsAt - now) + " remaining." : "The review window has ended."} The job can pay automatically after that time.</p>}
     {(!verified || failed) && <p role="status">Payment approval is pending. The current delivery could not be verified. <button type="button" className="market-link" onClick={() => { setFailed(false); onRetry(); }}>Retry</button></p>}
     {repairs.length > 0 && <><h4>Files to repair</h4><ul>{repairs.map((r, i) => <li key={i}>{r}</li>)}</ul></>}
     {verified && text !== null && <DeliveryText text={text} literal={literal} className="market-request" />}

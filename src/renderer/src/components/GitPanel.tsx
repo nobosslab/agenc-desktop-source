@@ -381,8 +381,8 @@ export function FileRow({ file, picked, locked, open, onPick, onOpen, diff }: {
           {file.staged && <span className="gitp-chip">staged</span>}
           <span className={`gitp-kind ${file.kind}`}>{changeLabel(file.kind)}</span>
           {file.added === null ? <span className="gitp-dim">binary</span> : <>
-            <span className="gitp-added" aria-label={`${file.added} lines added`}>+{file.added}</span>
-            <span className="gitp-removed" aria-label={`${file.removed} lines removed`}>−{file.removed}</span>
+            <span className="gitp-added" aria-label={`${file.added} ${file.added === 1 ? "line" : "lines"} added`}>+{file.added}</span>
+            <span className="gitp-removed" aria-label={`${file.removed} ${file.removed === 1 ? "line" : "lines"} removed`}>−{file.removed}</span>
           </>}
         </button>
       </div>

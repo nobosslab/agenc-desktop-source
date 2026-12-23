@@ -54,8 +54,8 @@ export function ChangesCard({ part, turn, loadDiff, embedded = false, cwd }: {
       {part.files.map(file => <li key={file.path}><button type="button" className="tl-file" aria-expanded={open === file.path} aria-controls={panelId} onClick={() => setOpen(open === file.path ? null : file.path)}>
         <span className="tl-path" title={file.path}>{approvalPath(file.path, cwd)}</span><span className="tl-muted">{file.op}</span>
         {file.binary ? <span className="tl-muted">binary</span> : file.linesUnknown ? null : <>
-          <span className="tl-added" aria-label={`${file.added} lines added`}>+{file.added}</span>
-          <span className="tl-removed" aria-label={`${file.removed} lines removed`}>−{file.removed}</span>
+          <span className="tl-added" aria-label={`${file.added} ${file.added === 1 ? "line" : "lines"} added`}>+{file.added}</span>
+          <span className="tl-removed" aria-label={`${file.removed} ${file.removed === 1 ? "line" : "lines"} removed`}>−{file.removed}</span>
         </>}
       </button></li>)}
     </ul>}

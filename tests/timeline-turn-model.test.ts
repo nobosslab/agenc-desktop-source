@@ -465,7 +465,7 @@ describe("changes from tool calls", () => {
     expect(byEdit?.files).toMatchObject([{ path: "src/math.js", added: 1, removed: 1, stepIds: ["t2"] }]);
     expect(byEdit?.diff).toContain("+VERSION = 5");
     const card = renderToStaticMarkup(createElement(ChangesCard, { part: turn! }));
-    expect(card).toContain('aria-label="1 lines added"');
+    expect(card).toContain('aria-label="1 line added"');
     expect(card.match(/class="tl-added"/g)).toHaveLength(1);
     expect(card).not.toContain("+4");
   });

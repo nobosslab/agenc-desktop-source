@@ -3,7 +3,7 @@
  * tile. Shared by the profile popup and the settings Account section.
  */
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { DEFAULT_AVATARS, type AvatarChoice } from "../avatar.js";
 
@@ -15,8 +15,14 @@ export function AvatarPicker({
   readonly onChange: (choice: AvatarChoice) => void;
 }): ReactNode {
   const [pickError, setPickError] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  // A second click can land before the busy state renders, so the ref decides.
+  const pickingRef = useRef(false);
 
   const pickLocalImage = async (): Promise<void> => {
+    if (pickingRef.current) return;
+    pickingRef.current = true;
+    setPicking(true);
     setPickError(null);
     try {
       const dataUrl = await window.agenc.pickImage();
@@ -25,6 +31,9 @@ export function AvatarPicker({
       }
     } catch (error) {
       setPickError(error instanceof Error ? error.message : String(error));
+    } finally {
+      pickingRef.current = false;
+      setPicking(false);
     }
   };
 
@@ -53,6 +62,9 @@ export function AvatarPicker({
           title="Use a local image"
           aria-label="Use a local image"
           aria-pressed={choice.kind === "custom"}
+          aria-busy={picking}
+          // Not `disabled`: that would drop keyboard focus while the dialog is open.
+          aria-disabled={picking}
           onClick={() => void pickLocalImage()}
         >
           {choice.kind === "custom" ? (

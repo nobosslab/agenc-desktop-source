@@ -63,6 +63,12 @@ export function TextPrompt({
         value={value}
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing || event.keyCode === 229) {
+            // The key belongs to the input method. Escape must not cancel the native dialog
+            // or close something behind it.
+            if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); }
+            return;
+          }
           if (event.key === "Enter") {
             onSave(value.trim());
             onClose();

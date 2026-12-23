@@ -40,6 +40,8 @@ export function JobCard({ job, all }: { readonly job: DelegationJobView; readonl
   };
   const ended = isEnded(job.state);
   const below = childrenOf(jobs, job.id);
+  // Direct children only: each child's own card counts the jobs under it.
+  const handedOn = `${below.length} ${below.length === 1 ? "job" : "jobs"} handed on`;
   const spentTree = treeSpend(jobs, job.id);
   const name = delegateAgentLabel(job.agent);
   const result = job.result;
@@ -57,11 +59,12 @@ export function JobCard({ job, all }: { readonly job: DelegationJobView; readonl
       <p className="tl-job-text">{job.text}</p>
       {/* The chip says the state; the line shows only what it adds (an error, a closed app). */}
       {job.stateText !== stateText(job.state, job.agent) && <p className="tl-muted tl-job-status" role="status">{job.stateText}</p>}
-      {below.length > 0 && (
-        <div className="tl-job-children" aria-label="Jobs it handed on">
+      {below.length > 0 && <>
+        <p className="tl-muted tl-job-count">{handedOn}</p>
+        <div className="tl-job-children" role="group" aria-label={handedOn}>
           {below.map(child => <JobCard key={child.id} job={child} all={jobs} />)}
         </div>
-      )}
+      </>}
       {result !== null && result.text.length > 0 && (
         <div className="tl-job-result" aria-label="What came back">
           <Markdown text={result.text} />

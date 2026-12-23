@@ -18959,6 +18959,7 @@ html.theme-dark .gitp-link { color: #8cb8ff; }
 .tl-part .tl-job-status { padding: 0 12px 10px; font-size: 12px; }
 .tl-job-result { border-top: 1px solid var(--ui-border); padding: 8px 12px; }
 .tl-job > .tl-changes { margin: 0 12px 10px; }
+.tl-part .tl-job-count { padding: 0 12px 6px 24px; font-size: 12px; }
 .tl-job-children { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 10px 24px; }
 .tl-job-children .tl-part { background: var(--ui-surface-1); }
 .tl-job-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 8px 8px; }

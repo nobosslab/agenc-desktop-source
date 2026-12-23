@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import type { LegalNotice } from "../../../main/legalNotices.js";
 import { cleanIpcError } from "../settingsData.js";
@@ -10,9 +10,14 @@ import "./legal-notices.css";
  */
 export function LegalNoticeButtons(): ReactNode {
   const [error, setError] = useState<string | null>(null);
+  const attempt = useRef(0);
   const open = (notice: LegalNotice): void => {
+    // An older attempt can fail after a newer one started. Only the newest may show its error.
+    const mine = ++attempt.current;
     setError(null);
-    window.agenc.openLegalNotice(notice).catch((failure: unknown) => setError(cleanIpcError(failure)));
+    window.agenc.openLegalNotice(notice).catch((failure: unknown) => {
+      if (mine === attempt.current) setError(cleanIpcError(failure));
+    });
   };
   return (
     <div className="legal-notices">

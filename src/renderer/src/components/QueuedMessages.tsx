@@ -136,6 +136,12 @@ export function QueuedMessages({
     readonly right: number;
   } | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  /**
+   * The editor an IME is composing in, and whether focus has left it. One that
+   * went away with its message may never report the end, so a later editor must
+   * not be taken for it.
+   */
+  const composingRef = useRef<{ readonly input: HTMLInputElement; left: boolean } | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -301,8 +307,26 @@ export function QueuedMessages({
               className="queue-input"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
-              onBlur={() => commit(item.id)}
+              onCompositionStart={(event) => {
+                composingRef.current = { input: event.currentTarget, left: false };
+              }}
+              onCompositionEnd={() => {
+                const left = composingRef.current?.left === true;
+                composingRef.current = null;
+                if (left) commit(item.id);
+              }}
+              onBlur={(event) => {
+                // Half a word is not the edit yet: save when the IME is done.
+                if (composingRef.current?.input === event.currentTarget) composingRef.current.left = true;
+                else commit(item.id);
+              }}
               onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing || event.keyCode === 229) {
+                  // The IME has this key: Enter picks a candidate, Escape closes
+                  // its list. Nothing else may close on that Escape either.
+                  if (event.key === "Escape") event.stopPropagation();
+                  return;
+                }
                 if (event.key === "Enter") commit(item.id);
                 if (event.key === "Escape") {
                   event.preventDefault();

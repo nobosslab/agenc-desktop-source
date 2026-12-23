@@ -150,6 +150,12 @@ export function ModelPickerDialog({
     };
     return [...models].sort((a, b) => score(b) - score(a));
   }, [models, modelNeedle]);
+  const matches = (model: PickerModel): boolean =>
+    modelNeedle.length > 0 &&
+    (model.id.toLowerCase().includes(modelNeedle) ||
+      model.label.toLowerCase().includes(modelNeedle));
+  // Rows that miss stay in the list, dimmed, so its length is the total.
+  const matchCount = filtered.filter(matches).length;
   const exactMatch = models.some((model) => model.id === query.trim());
   const customId = provOpen ? "" : query.trim();
 
@@ -273,6 +279,10 @@ export function ModelPickerDialog({
             }
           }}
         />
+        {/* Always mounted, so a screen reader hears the first count too. */}
+        <p className={modelNeedle.length > 0 ? "mp-count" : "visually-hidden"} role="status">
+          {modelNeedle.length > 0 ? `Matching models: ${matchCount} of ${models.length}` : ""}
+        </p>
         {provOpen && (
           <div className={`mp-provs${provClosing ? " closing" : ""}`}>
             {rankedProviders.map((provider) => {
@@ -336,10 +346,7 @@ export function ModelPickerDialog({
             const ctx = contextLabel(
               model.contextWindow ?? model.detail?.contextWindow ?? null,
             );
-            const matched =
-              modelNeedle.length > 0 &&
-              (model.id.toLowerCase().includes(modelNeedle) ||
-                model.label.toLowerCase().includes(modelNeedle));
+            const matched = matches(model);
             const dimmed = modelNeedle.length > 0 && !matched;
             const isPinned = (pinned ?? []).includes(model.id);
             const pinFull = (pinned ?? []).length >= (pinLimit ?? 7);

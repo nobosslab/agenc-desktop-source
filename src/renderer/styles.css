@@ -12359,6 +12359,14 @@ html.theme-glass .git-row {
 
 .mp-check { flex: none; color: var(--brand); }
 
+.mp-count {
+  flex: none;
+  margin: 0 0 8px;
+  padding: 0 10px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
 .mp-empty {
   padding: 18px 10px;
   color: var(--text-secondary);

@@ -2435,6 +2435,35 @@ html:root .prompt-navigation-rail .prompt-navigation-marker:focus-visible {
   opacity: 0.9;
 }
 
+/* The disclosure takes the row and Copy sits beside it. The least width keeps
+   the chevron still while the label reports the copy. */
+.todo-card-bar {
+  display: flex;
+  align-items: center;
+}
+
+.todo-card-bar > .todo-card-head {
+  flex: 1;
+  min-width: 0;
+}
+
+.todo-card-copy {
+  flex: none;
+  min-width: 116px;
+  height: 24px;
+  margin-right: 10px;
+  padding: 0 8px;
+  border-radius: var(--radius-compact);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.todo-card-copy:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text);
+}
+
 .todo-list {
   margin: 0;
   /* The bottom edge sits on the input, so the last row keeps clear of it. */

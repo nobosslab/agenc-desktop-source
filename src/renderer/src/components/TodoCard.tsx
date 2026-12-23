@@ -5,7 +5,7 @@
  * than a log of every revision.
  */
 
-import { type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 export type TodoStatus = "pending" | "in_progress" | "completed";
 
@@ -314,6 +314,61 @@ function StatusMark({
   );
 }
 
+/** The tasks still to do, paused ones included, as a Markdown checklist in list order. */
+export function remainingChecklist(todos: readonly Todo[]): string {
+  return todos
+    .filter((todo) => todo.status !== "completed")
+    .map(({ content }) => {
+      // A line break would end the item, and could start one nobody wrote.
+      const line = /[\r\n]/u.test(content)
+        ? content.split(/[\r\n]+/u).map((part) => part.trim()).filter((part) => part !== "").join(" ")
+        : content;
+      return `- [ ] ${line}`;
+    })
+    .join("\n");
+}
+
+function CopyRemaining({ todos }: { readonly todos: readonly Todo[] }): ReactNode {
+  const [state, setState] = useState<"idle" | "copying" | "done">("idle");
+  const [result, setResult] = useState("");
+  useEffect(() => {
+    if (state !== "done") return;
+    const timer = window.setTimeout(() => setState("idle"), 1600);
+    return () => window.clearTimeout(timer);
+  }, [state]);
+
+  const copy = async (): Promise<void> => {
+    if (state === "copying") return;
+    // The list can move on during the write, so the count is of what was copied.
+    const count = todos.filter((todo) => todo.status !== "completed").length;
+    setState("copying");
+    try {
+      await window.agenc.clipboardWrite(remainingChecklist(todos));
+      setResult(`Copied ${count} task${count === 1 ? "" : "s"}`);
+    } catch {
+      setResult("Could not copy");
+    }
+    setState("done");
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        className="todo-card-copy"
+        title="Copy unfinished tasks as a Markdown checklist"
+        aria-disabled={state === "copying"}
+        onClick={() => void copy()}
+      >
+        {state === "idle" ? "Copy remaining" : state === "copying" ? "Copying…" : result}
+      </button>
+      <span className="visually-hidden" role="status">
+        {state === "done" ? result : ""}
+      </span>
+    </>
+  );
+}
+
 export function TodoCard({
   todos,
   open,
@@ -358,26 +413,29 @@ export function TodoCard({
     <div
       className={`todo-card ${open ? "" : "collapsed"}${working ? " working" : ""}`}
     >
-      <button
-        className="todo-card-head"
-        onClick={onToggle}
-        aria-expanded={open}
-        title={open ? "Hide the tasks" : "Show the tasks"}
-      >
-        <span className="todo-card-title">
-          {/* Keyed on the value: a new count remounts the span, and the CSS
-              slides it in from below — progress ticks upward, visibly. */}
-          <span className="todo-count" key={done}>
-            {done}
-          </span>{" "}
-          out of {todos.length} task{todos.length === 1 ? "" : "s"} completed
-        </span>
-        <span className="todo-card-toggle">
-          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
-            <path d={open ? "M4 9.8 8 5.8l4 4" : "M4 6.2 8 10.2l4-4"} {...stroke} />
-          </svg>
-        </span>
-      </button>
+      <div className="todo-card-bar">
+        <button
+          className="todo-card-head"
+          onClick={onToggle}
+          aria-expanded={open}
+          title={open ? "Hide the tasks" : "Show the tasks"}
+        >
+          <span className="todo-card-title">
+            {/* Keyed on the value: a new count remounts the span, and the CSS
+                slides it in from below — progress ticks upward, visibly. */}
+            <span className="todo-count" key={done}>
+              {done}
+            </span>{" "}
+            out of {todos.length} task{todos.length === 1 ? "" : "s"} completed
+          </span>
+          <span className="todo-card-toggle">
+            <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+              <path d={open ? "M4 9.8 8 5.8l4 4" : "M4 6.2 8 10.2l4-4"} {...stroke} />
+            </svg>
+          </span>
+        </button>
+        <CopyRemaining todos={todos} />
+      </div>
       {/* Kept mounted so opening and closing is a height the browser can
           animate, rather than a row of content appearing from nowhere. */}
       <div className="todo-card-body">

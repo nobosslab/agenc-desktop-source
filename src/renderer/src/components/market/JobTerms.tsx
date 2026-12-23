@@ -1,20 +1,28 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { JobTerms } from "../../../../vendor/agenc-wallet/types.js";
 import { durationWords, requiredAbilityWords, whenWords } from "./plainWords.js";
 import { hasNamedFiles } from "./MissingDeliveryFiles.js";
 import { MarketSelect } from "./parts.js";
 import type { PublicFields } from "./marketDraftStore.js";
 
+const MAX_CHECKS = 8;
+const MAX_CHECK_LENGTH = 300;
+
+/** The nonblank checks of a draft, trimmed, each with its line number there. What is sent and what is counted both read this. */
+function draftChecks(criteria: string) {
+  return criteria.split("\n").map((line, index) => ({ text: line.trim(), line: index + 1 })).filter(check => check.text);
+}
+
 export function useBriefFields(saved?: PublicFields) {
   const [criteria, setCriteria] = useState(saved?.criteria ?? "");
   const [date, setDate] = useState(saved?.date ?? "");
   const [entry, setEntry] = useState({ reviewText: saved?.reviewText ?? "1", reviewUnit: saved?.reviewUnit ?? "86400" });
   const review = toSeconds(entry.reviewText, entry.reviewUnit);
-  const acceptance = criteria.split("\n").map(line => line.trim()).filter(Boolean);
+  const acceptance = draftChecks(criteria).map(check => check.text);
   const deadline = date ? Date.parse(date + "Z") / 1000 : undefined;
   const valid = (deadline === undefined || Number.isSafeInteger(deadline) && deadline > Date.now() / 1000)
     && Number.isInteger(Number(review)) && Number(review) >= 1 && Number(review) <= 604800
-    && acceptance.length <= 8 && acceptance.every(line => line.length <= 300);
+    && acceptance.length <= MAX_CHECKS && acceptance.every(line => line.length <= MAX_CHECK_LENGTH);
   const problem = valid ? null : briefProblem(deadline, acceptance);
   return {
     criteria, setCriteria, date, setDate, review, entry, valid, problem,
@@ -27,8 +35,8 @@ export function useBriefFields(saved?: PublicFields) {
 export function briefProblem(deadline: number | undefined, acceptance: readonly string[], nowSecs: number = Date.now() / 1000): string {
   if (deadline !== undefined && !Number.isSafeInteger(deadline)) return "The deadline is not a date. Pick one again.";
   if (deadline !== undefined && deadline <= nowSecs) return "The deadline has passed. Pick a later one.";
-  if (acceptance.length > 8) return "Give at most 8 checks.";
-  if (acceptance.some(line => line.length > 300)) return "Keep each check under 300 characters.";
+  if (acceptance.length > MAX_CHECKS) return "Give at most 8 checks.";
+  if (acceptance.some(line => line.length > MAX_CHECK_LENGTH)) return "Keep each check under 300 characters.";
   return "Pick a time to review of up to 7 days.";
 }
 
@@ -84,12 +92,21 @@ export function shortReviewWarning(seconds: number): string | null {
 export function BriefFields({ fields, busy, hire, contest, namedFiles }: {
   fields: ReturnType<typeof useBriefFields>; busy: boolean; hire?: boolean; contest?: boolean; namedFiles?: boolean;
 }) {
+  const countId = useId();
+  const checks = draftChecks(fields.criteria);
+  const tooLong = checks.filter(check => check.text.length > MAX_CHECK_LENGTH).map(check => check.line);
   const warning = !contest && namedFiles && shortReviewWarning(Number(fields.review));
   return <>
     <label className="market-field">Acceptance criteria (one check per line)
-      <textarea className="market-textarea" rows={2} maxLength={8000} value={fields.criteria} disabled={busy}
+      <textarea className="market-textarea" rows={2} maxLength={8000} value={fields.criteria} disabled={busy} aria-describedby={countId}
         onChange={event => fields.setCriteria(event.target.value)} />
     </label>
+    <p id={countId} className="market-muted" role="status">
+      {`${checks.length} of ${MAX_CHECKS} acceptance criteria used.`}
+      {tooLong.length > 0 && <span className="market-warn">
+        {` ${tooLong.length === 1 ? "Line" : "Lines"} ${tooLong.join(", ")} ${tooLong.length === 1 ? "is" : "are"} over ${MAX_CHECK_LENGTH} characters.`}
+      </span>}
+    </p>
     <label className="market-field">Exact delivery deadline (UTC)
       <input className="market-input" type="datetime-local" step="1" value={fields.date} disabled={busy}
         onChange={event => fields.setDate(event.target.value)} />

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { motionEnabled } from "../../motion.js";
 import { Chevron } from "../ActivityGroup.js";
 import type { PlanPart } from "./types.js";
@@ -16,17 +16,24 @@ export function PlanCard({ part, defaultOpen = true, onCopy }: PlanCardProps) {
   const [open, setOpen] = useState(defaultOpen);
   const [copy, setCopy] = useState<"idle" | "copying" | "copied" | "failed">("idle");
   const contentId = useId();
+  const text = planText(part);
+  const attempt = useRef(0);
+  // Feedback belongs to the copied text. Once that changes, a copy still under way no longer reports here.
+  useLayoutEffect(() => {
+    setCopy("idle");
+    return () => { attempt.current += 1; };
+  }, [text]);
   // The chat look: its rows' chevron after the words, in place of the system triangle.
   const look = motionEnabled();
   const copyPlan = async () => {
+    const mine = ++attempt.current;
     setCopy("copying");
     try {
-      const text = planText(part);
       if (onCopy) await onCopy(text);
       else if (window.agenc?.clipboardWrite) await window.agenc.clipboardWrite(text);
       else await navigator.clipboard.writeText(text);
-      setCopy("copied");
-    } catch { setCopy("failed"); }
+      if (mine === attempt.current) setCopy("copied");
+    } catch { if (mine === attempt.current) setCopy("failed"); }
   };
   return <section className="tl-part tl-plan" aria-label="Plan">
     <header className="tl-head"><button type="button" className="tl-disclosure" aria-expanded={open} aria-controls={contentId} onClick={() => setOpen(value => !value)}>

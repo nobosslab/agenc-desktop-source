@@ -68,7 +68,8 @@ export function SearchPalette({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") onClose();
+      // While an input method is composing, Escape cancels its text, not the palette.
+      if (event.key === "Escape" && !event.isComposing) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -106,6 +107,8 @@ export function SearchPalette({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
+            // Enter and the arrows belong to the input method until it is done.
+            if (event.nativeEvent.isComposing) return;
             if (event.key === "ArrowDown") {
               event.preventDefault();
               setHighlight((h) => Math.min(h + 1, count - 1));

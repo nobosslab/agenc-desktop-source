@@ -22,6 +22,7 @@ export function RuntimeSheet({
   /** Null is the explicit decline, and is a real answer, not a dismissal. */
   readonly onChoose: (option: RuntimeInstallOption | null) => void;
 }): ReactNode {
+  const dialog = useRef<HTMLDivElement>(null);
   const first = useRef<HTMLButtonElement>(null);
   const box = useComposerSheetBox(options.length);
 
@@ -35,6 +36,17 @@ export function RuntimeSheet({
         event.preventDefault();
         onChoose(null);
       }
+      if (event.key !== "Tab" || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+      const focused = document.activeElement;
+      // A control outside keeps its own Tab. With nothing focused, Tab starts in here.
+      if (focused !== null && focused !== document.body && !dialog.current?.contains(focused)) return;
+      const buttons = [...(dialog.current?.querySelectorAll("button") ?? [])].filter((button) => !button.disabled);
+      const from = event.shiftKey ? buttons[0] : buttons.at(-1);
+      const to = event.shiftKey ? buttons.at(-1) : buttons[0];
+      // Between two buttons the browser moves focus itself.
+      if (focused !== from && buttons.some((button) => button === focused)) return;
+      event.preventDefault();
+      to?.focus();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -42,6 +54,7 @@ export function RuntimeSheet({
 
   return (
     <div
+      ref={dialog}
       className="perm-sheet ask-sheet local-model-sheet"
       style={box === null ? undefined : { ...box, position: "fixed" }}
       role="dialog"
@@ -67,6 +80,7 @@ export function RuntimeSheet({
         </button>
       ))}
       <button
+        ref={options.length === 0 ? first : undefined}
         className="perm-choice local-model-decline"
         type="button"
         onClick={() => onChoose(null)}

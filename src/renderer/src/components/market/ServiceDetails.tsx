@@ -1,7 +1,7 @@
 import { shownWords } from "../../../../shared/strangersWords.js";
 import { Availability } from "./ListingInquiry.js";
 import { SellerDetails } from "./SellerQuote.js";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { formatDuration } from "../../../../vendor/agenc-wallet/format.js";
 import type { Money, ServiceView } from "../../../../vendor/agenc-wallet/types.js";
 import { receiptAmount } from "../../../../shared/market.js";
@@ -66,7 +66,14 @@ export function ServiceDetails({ service, inquiries }: {
   /** The verified exchange already shows availability. Do not repeat the search snapshot. */
   readonly inquiries?: ReactNode;
 }) {
+  const descriptionId = useId();
   const [all, setAll] = useState(false);
+  // Another listing opens folded. Reset while rendering, so its text is never on screen unfolded first.
+  const [listing, setListing] = useState(service.listing);
+  if (listing !== service.listing) {
+    setListing(service.listing);
+    setAll(false);
+  }
   const description = service.description;
   const long =
     description !== null &&
@@ -76,9 +83,9 @@ export function ServiceDetails({ service, inquiries }: {
       {inquiries ?? <Availability heartbeat={service.availability?.heartbeat ?? null} />}
       {description !== null ? (
         <>
-          <p className={`market-service-description${long && !all ? " folded" : ""}`}>{shownWords(description)}</p>
+          <p id={long ? descriptionId : undefined} className={`market-service-description${long && !all ? " folded" : ""}`}>{shownWords(description)}</p>
           {long && (
-            <button type="button" className="market-link" aria-expanded={all} onClick={() => setAll(!all)}>
+            <button type="button" className="market-link" aria-expanded={all} aria-controls={descriptionId} onClick={() => setAll(!all)}>
               {all ? "Show less" : "Show all of it"}
             </button>
           )}

@@ -42,6 +42,11 @@ export function PictureViewer({ paths, initial, initialIndex, onClose, resolveSr
     setZoom(1); setBroken(false); setStatus(""); setSize({ width: 0, height: 0 });
     viewport.current?.scrollTo(0, 0);
   }, [index, path]);
+  useLayoutEffect(() => {
+    // A focused button that becomes disabled drops focus outside the dialog, and the viewer's keys go with it.
+    const focused = document.activeElement;
+    if (focused instanceof HTMLButtonElement && focused.disabled) viewport.current?.focus();
+  });
   const fit = useCallback(() => {
     const box = viewport.current, img = image.current;
     if (!box || !img?.naturalWidth) return;
@@ -115,6 +120,8 @@ export function PictureViewer({ paths, initial, initialIndex, onClose, resolveSr
       if (event.shiftKey && key.startsWith("arrow")) {
         viewport.current?.scrollBy(key === "arrowleft" ? -80 : key === "arrowright" ? 80 : 0, key === "arrowup" ? -80 : key === "arrowdown" ? 80 : 0);
       } else if (key === "arrowright" || key === "arrowleft") navigate(key === "arrowright" ? 1 : -1);
+      else if ((key === "home" || key === "end") && paths.length > 1 && !(event.shiftKey || event.metaKey || event.ctrlKey || event.altKey))
+        navigate(key === "end" ? paths.length : -paths.length);
       else if (key === "+" || key === "=" || key === "-") magnify(key === "-" ? 1 / 1.5 : 1.5);
       else if (key === "0") setZoom(1);
       else if ((event.metaKey || event.ctrlKey) && key === "c" && !broken) void copy();
@@ -146,7 +153,7 @@ export function PictureViewer({ paths, initial, initialIndex, onClose, resolveSr
       onPointerMove={e => { const p = drag.current; if (p) e.currentTarget.scrollTo(p.left + p.x - e.clientX, p.top + p.y - e.clientY); }}
       onLostPointerCapture={() => { drag.current = null; }}>
       {broken ? <p>Picture could not be loaded.</p> : <div className="tl-viewer-stage">
-        <img key={path} ref={image} src={resolveSrc(path)} alt={pictureName(path)} draggable={false} onLoad={fit} onError={() => setBroken(true)}
+        <img key={`${index}:${path}`} ref={image} src={resolveSrc(path)} alt={pictureName(path)} draggable={false} onLoad={fit} onError={() => setBroken(true)}
           style={{ width: size.width * zoom, height: size.height * zoom }} />
       </div>}
     </div>

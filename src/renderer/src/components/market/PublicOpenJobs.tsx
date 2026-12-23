@@ -62,8 +62,11 @@ export interface JobFilters {
   currency: JobCurrency;
   /** Smallest reward to keep, in `currency`. Ignored while the currency is "any". */
   minimum: string;
+  /** Leave out the jobs this person posted. */
+  hideMine?: boolean;
 }
-export const NO_JOB_FILTERS: JobFilters = { text: "", currency: "any", minimum: "" };
+export const NO_JOB_FILTERS: JobFilters = { text: "", currency: "any", minimum: "", hideMine: false };
+const NONE_POSTED: ReadonlySet<string> = new Set();
 export const CURRENCY_OPTIONS: readonly { value: JobCurrency; label: string }[] = [
   { value: "any", label: "Any currency" },
   { value: "SOL", label: "SOL" },
@@ -121,14 +124,15 @@ export function minimumProblem(currency: JobCurrency, minimum: string): string |
 /**
  * The loaded jobs that pass the filters, in their original order. Only the jobs given are looked at: this never
  * reads a catalog or touches a job. A malformed minimum is not applied (the box says what is wrong with it);
- * the title and currency filters still are.
+ * the other filters still are. `posted` holds the tasks this person posted, for `hideMine`.
  */
-export function filterPublicJobs(jobs: readonly PublicJob[], filters: JobFilters): PublicJob[] {
+export function filterPublicJobs(jobs: readonly PublicJob[], filters: JobFilters, posted = NONE_POSTED): PublicJob[] {
   const text = filters.text.trim().toLowerCase();
   const currency = filters.currency;
   const minimum = currency === "any" || minimumProblem(currency, filters.minimum) !== null
     ? null : decimalUnits(filters.minimum, REWARD_PLACES[currency]);
   return jobs.filter(job => {
+    if (filters.hideMine && posted.has(job.pda)) return false;
     if (text !== "" && !jobTitle(job.title).toLowerCase().includes(text)) return false;
     if (currency === "any") return true;
     const units = jobRewardUnits(job, currency);
@@ -139,7 +143,7 @@ export function filterPublicJobs(jobs: readonly PublicJob[], filters: JobFilters
 
 /** Whether a filter could hide any of the loaded jobs. */
 export function jobFiltersActive(filters: JobFilters): boolean {
-  return filters.text.trim() !== "" || filters.currency !== "any" || filters.minimum.trim() !== "";
+  return filters.text.trim() !== "" || filters.currency !== "any" || filters.minimum.trim() !== "" || filters.hideMine === true;
 }
 
 export function OpenJobRows({ jobs, posted, busy, inSol, onLook }: {
@@ -216,7 +220,7 @@ export function PublicOpenJobs({ buying, busy, onLook }: {
   const jobs = page.tasks ?? [];
   const skipped = page.skipped_rows ?? 0;
   if (!jobs.length && !skipped && !failure) return <p className="market-muted" role="status">No jobs are open right now. Checked at {checked}.</p>;
-  const shown = filterPublicJobs(jobs, filters);
+  const shown = filterPublicJobs(jobs, filters, posted);
   const filtering = jobFiltersActive(filters);
   const problem = minimumProblem(filters.currency, filters.minimum);
   const more = async (cursor: string) => {
@@ -250,6 +254,9 @@ export function PublicOpenJobs({ buying, busy, onLook }: {
           placeholder={filters.currency === "USDC" ? "Min USDC" : filters.currency === "SOL" ? "Min SOL" : "Choose a currency first"}
           disabled={filters.currency === "any"} value={filters.minimum}
           onChange={event => setFilters(current => ({ ...current, minimum: event.target.value }))} />
+        <label><input type="checkbox" checked={filters.hideMine === true}
+          onChange={event => { const hideMine = event.target.checked; setFilters(current => ({ ...current, hideMine })); }} />
+          Hide my jobs</label>
       </div>
       <p className="market-muted">Filters apply only to the jobs loaded so far.</p>
       {problem !== null && <p role="alert">{problem}</p>}

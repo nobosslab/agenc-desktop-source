@@ -303,3 +303,95 @@ describe("the filters above the public rows", () => {
     } finally { await view.close(); }
   });
 });
+
+describe("hiding my own jobs", () => {
+  const mine = sol("Own1", "Water the garden", "0.2");
+  const mineToo = usdc("Own2", "Garden banner", "5.00 USDC");
+  const other = sol("Other1", "Garden signs", "0.3");
+  const low = sol("Other2", "Garden gate", "0.05");
+  const paid = usdc("Other3", "Bakery logo", "7.00 USDC");
+  const buying = [{ task: "Own1" }, { task: "Own2" }];
+  const titles = (view: View) => view.dom.document.querySelectorAll("strong").map((title) => title.textContent);
+  const box = (view: View) => {
+    const label = view.dom.document.querySelectorAll("label").find((node) => node.textContent.trim() === "Hide my jobs");
+    return label!.querySelector("input") as unknown as { checked: boolean; dispatchEvent(event: MiniEvent): boolean };
+  };
+  const tick = (view: View, checked: boolean) => act(async () => {
+    const input = box(view);
+    input.checked = checked;
+    input.dispatchEvent(new MiniEvent("click"));
+  });
+
+  it("shows every job until it is ticked, then leaves out only my own, in order and without a read", async () => {
+    const read = vi.fn(async () => ({ ok: true, tasks: [mine, other, mineToo, paid] }));
+    const onLook = vi.fn();
+    const view = await open(read, { buying, onLook });
+    try {
+      expect(box(view).checked).toBe(false);
+      expect(titles(view)).toEqual([mine, other, mineToo, paid].map((job) => job.title));
+      expect(view.text()).not.toContain("Showing");
+      await tick(view, true);
+      expect(titles(view)).toEqual([other.title, paid.title]);
+      expect(view.text()).toContain("Showing 2 of 4 loaded jobs. 4 jobs are open now.");
+      expect(view.text()).not.toContain("You posted this one");
+      await tick(view, false);
+      expect(titles(view)).toEqual([mine, other, mineToo, paid].map((job) => job.title));
+      expect(view.text()).not.toContain("Showing");
+      expect(view.text().match(/You posted this one/gu)).toHaveLength(2);
+      expect(view.text().match(/Look at it/gu)).toHaveLength(2); // still never offered for my own jobs
+      expect(onLook).not.toHaveBeenCalled();
+      expect(read).toHaveBeenCalledTimes(1);
+    } finally { await view.close(); }
+  });
+
+  it("combines with the title, currency and minimum filters", async () => {
+    const view = await open(async () => ({ ok: true, tasks: [mine, other, mineToo, low, paid] }), { buying });
+    try {
+      await tick(view, true);
+      await view.type("Filter jobs by title", "garden");
+      expect(titles(view)).toEqual([other.title, low.title]);
+      await view.choose("Payment currency", "SOL");
+      await view.type("Minimum reward", "0.1");
+      expect(titles(view)).toEqual([other.title]);
+      expect(view.text()).toContain("Showing 1 of 5 loaded jobs.");
+      await tick(view, false);
+      expect(titles(view)).toEqual([mine.title, other.title]); // the other three filters stay
+      expect(view.text()).toContain("Showing 2 of 5 loaded jobs.");
+    } finally { await view.close(); }
+  });
+
+  it("says so when every loaded job is mine, and Show all loaded jobs unticks the box", async () => {
+    const read = vi.fn(async () => ({ ok: true, tasks: [mine, mineToo] }));
+    const view = await open(read, { buying });
+    try {
+      await tick(view, true);
+      expect(titles(view)).toEqual([]);
+      expect(view.text()).toContain("Showing 0 of 2 loaded jobs.");
+      expect(view.text()).toContain("No loaded jobs match these filters.");
+      expect(view.text()).not.toContain("No jobs are open right now.");
+      await view.click("Show all loaded jobs");
+      expect(box(view).checked).toBe(false);
+      expect(titles(view)).toEqual([mine.title, mineToo.title]);
+      expect(view.text()).not.toContain("Showing");
+      expect(read).toHaveBeenCalledTimes(1);
+    } finally { await view.close(); }
+  });
+
+  it("keeps paging while all are hidden and applies to a newly loaded page", async () => {
+    const read = vi.fn().mockResolvedValueOnce({ ok: true, tasks: [mine], next_cursor: "one" })
+      .mockResolvedValueOnce({ ok: true, tasks: [other, mineToo], next_cursor: null });
+    const view = await open(read, { buying });
+    try {
+      await tick(view, true);
+      expect(titles(view)).toEqual([]);
+      expect(read).toHaveBeenCalledTimes(1); // an empty result does not fetch the next page by itself
+      await view.click("Show more jobs");
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(read).toHaveBeenLastCalledWith({ cursor: "one" });
+      expect(box(view).checked).toBe(true);
+      expect(titles(view)).toEqual([other.title]);
+      expect(view.text()).toContain("Showing 1 of 3 loaded jobs.");
+      expect(view.has("Show more jobs")).toBe(false);
+    } finally { await view.close(); }
+  });
+});

@@ -8,7 +8,7 @@
 
 import { timelineEnabled } from "../timeline.js";
 import { isInlineApprovalCard, visibleOverlay } from "../typeToComposer.js";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 interface GitPr {
   readonly number: number;
@@ -53,6 +53,12 @@ function saveDismissed(keys: Set<string>): void {
   } catch {
     /* storage full or blocked: dismissals just stop persisting */
   }
+}
+
+/** Takes one key out of the stored list, read fresh so that dismissals made elsewhere since stay in it. */
+function forgetDismissed(key: string): void {
+  const stored = loadDismissed();
+  if (stored.delete(key)) saveDismissed(stored);
 }
 
 function prKey(pr: GitPr): string {
@@ -406,6 +412,44 @@ export function PullRequestRows({ cwd, prs, ciFor, onToggleCi, onDismiss }: {
   );
 }
 
+/** The project's dismissed pull requests, folded. Restore only forgets the dismissal: GitHub hears nothing. */
+function DismissedRows({ prs, onRestore }: {
+  readonly prs: readonly GitPr[];
+  readonly onRestore: (pr: GitPr) => void;
+}): ReactNode {
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  return (
+    <section className="gitp-section gitp-dismissed" aria-label="Dismissed pull requests">
+      <button type="button" className="gitp-file-btn" aria-expanded={open} aria-controls={open ? listId : undefined}
+        onClick={() => setOpen((value) => !value)}>
+        <span>Dismissed pull requests</span>
+        <span className="gitp-count">{prs.length}</span>
+        <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true" style={{ transform: open ? "rotate(180deg)" : "none" }}>
+          <path d="m4.5 6.5 3.5 3.5 3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && (
+        <ul id={listId}>
+          {prs.map((pr) => (
+            <li key={prKey(pr)} title={`${pr.repo} #${pr.number}: ${pr.title}`}>
+              <span className={`git-row-icon ${pr.state}`}><StateIcon state={pr.state} /></span>
+              <span className="git-row-number">#{pr.number}</span>
+              <span className="git-row-repo">{pr.repo.split("/").pop()}</span>
+              <span className="gitp-dismissed-title">{pr.title}</span>
+              {/* The rows move as one leaves: the second click of a double click lands on another, and restores nothing. */}
+              <button type="button" className="gitp-btn git-row-restore"
+                aria-label={`Restore pull request ${pr.repo} #${pr.number}, ${pr.title}`} onClick={(event) => { if (!(event.detail > 1)) onRestore(pr); }}>
+                Restore
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /** The panel's pull requests, read like the rail reads them. The chat look has no rail in the chat. */
 export function PullRequests({ cwd }: { readonly cwd: string }): ReactNode {
   const [prs, setPrs] = useState<readonly GitPr[]>([]);
@@ -422,15 +466,36 @@ export function PullRequests({ cwd }: { readonly cwd: string }): ReactNode {
     const timer = window.setInterval(load, 60_000);
     return () => { alive = false; window.clearInterval(timer); };
   }, [cwd]);
-  const kept = useMemo(() => prs.filter((pr) => !dismissed.has(prKey(pr))), [prs, dismissed]);
-  return <PullRequestRows cwd={cwd} prs={kept} ciFor={ciFor}
-    onToggleCi={(number) => setCiFor((open) => (open === number ? null : number))}
-    onDismiss={(pr) => setDismissed((old) => {
-      const next = new Set(old);
-      next.add(prKey(pr));
-      saveDismissed(next);
-      return next;
-    })} />;
+  const [kept, hidden] = useMemo(() => {
+    const sorted = [...prs].sort(prOrder);
+    return [sorted.filter((pr) => !dismissed.has(prKey(pr))), sorted.filter((pr) => dismissed.has(prKey(pr)))];
+  }, [prs, dismissed]);
+  // A used Restore button leaves with its row. The keyboard goes to the next one, or after the last to the row that came back.
+  const restored = useRef<{ readonly key: string; readonly at: number } | null>(null);
+  useEffect(() => {
+    const last = restored.current;
+    if (last === null) return;
+    restored.current = null;
+    const at = hidden.length > 0 ? Math.min(last.at, hidden.length - 1) : kept.findIndex((pr) => prKey(pr) === last.key);
+    document.querySelectorAll<HTMLElement>(hidden.length > 0 ? ".git-row-restore" : ".git-row-open")[at]?.focus();
+  }, [kept, hidden]);
+  return <>
+    <PullRequestRows cwd={cwd} prs={kept} ciFor={ciFor}
+      onToggleCi={(number) => setCiFor((open) => (open === number ? null : number))}
+      onDismiss={(pr) => setDismissed((old) => {
+        const next = new Set(old);
+        next.add(prKey(pr));
+        saveDismissed(next);
+        return next;
+      })} />
+    {hidden.length > 0 && <DismissedRows prs={hidden} onRestore={(pr) => {
+      restored.current = { key: prKey(pr), at: hidden.indexOf(pr) };
+      forgetDismissed(prKey(pr));
+      // Its checks may still count as open from before it was dismissed.
+      setCiFor((open) => (open === pr.number ? null : open));
+      setDismissed((old) => new Set([...old].filter((key) => key !== prKey(pr))));
+    }} />}
+  </>;
 }
 
 export function GitRail({ cwd }: { readonly cwd: string }): ReactNode {

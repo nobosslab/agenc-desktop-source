@@ -18840,6 +18840,16 @@ html.theme-dark .gitp-link { color: #8cb8ff; }
 /* The repository's pull requests: the rail's rows, flat in the panel, their cards opening downward. */
 .gitp-prs .git-row { box-shadow: none; background: var(--ui-surface-1); }
 .gitp-prs :is(.git-ci-pop, .git-hover-card) { top: calc(100% + 5px); bottom: auto; }
+/* The dismissed ones, folded. Long names give way so that Restore stays in the panel. */
+.gitp-dismissed > .gitp-file-btn { flex: none; margin: -5px -6px; font-weight: 600; }
+.gitp-dismissed > .gitp-file-btn:hover { background: var(--ui-surface-1); }
+.gitp-dismissed > .gitp-file-btn > span:first-child { flex: 1; }
+.gitp-dismissed ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.gitp-dismissed li { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; }
+.gitp-dismissed li > :is(.git-row-repo, .gitp-dismissed-title) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gitp-dismissed li > .git-row-repo { flex: 0 1 auto; max-width: 30%; }
+.gitp-dismissed-title { flex: 1; }
+.gitp-dismissed li > .gitp-btn { flex: none; min-height: 26px; padding: 2px 10px; }
 .gitp-files, .gitp-worktrees, .gitp-cleanup ul { list-style: none; margin: 0; padding: 0; }
 .gitp-files { display: flex; flex-direction: column; gap: 1px; margin: 0 -6px; }
 .gitp-file-row { display: flex; align-items: center; gap: 6px; padding-left: 6px; border-radius: var(--radius-compact); }

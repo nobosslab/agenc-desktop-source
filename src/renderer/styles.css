@@ -19012,6 +19012,7 @@ html.theme-dark .gitp-link { color: #8cb8ff; }
 .review-note > div { flex: 1; min-width: 0; }
 .review-note p { margin: 2px 0; white-space: pre-wrap; }
 .review-note-actions { display: flex; flex: none; align-items: flex-start; }
+.review-removed { display: flex; align-items: center; gap: 8px; }
 .worktree-setup-step { margin: 2px 16px; font-size: 12px; color: var(--ui-text); }
 .worktree-setup-step summary { padding: 4px; cursor: pointer; }
 .worktree-setup-step summary:hover { background: var(--ui-surface-1); }

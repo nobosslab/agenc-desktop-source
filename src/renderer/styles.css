@@ -18784,6 +18784,7 @@ html.theme-dark .gitp { --gitp-added: #8ae5a6; --gitp-removed: #ffa0a7; --gitp-w
 .gitp-btn:hover:not(:disabled) { background: var(--ui-surface-2); border-color: var(--ui-border-strong); }
 .gitp-btn:active:not(:disabled) { background: var(--ui-border); }
 .gitp-btn:disabled { cursor: default; color: var(--ui-text-muted); opacity: 0.7; }
+.gitp-btn[aria-disabled="true"] { cursor: default; color: var(--ui-text-muted); opacity: 0.7; }
 .gitp-btn.gitp-primary { background: var(--ui-action-bg); color: var(--ui-action-fg); border-color: var(--ui-action-bg); }
 .gitp-btn.gitp-primary:hover:not(:disabled) { background: var(--ui-action-bg); border-color: var(--ui-action-bg); filter: brightness(1.15); }
 html.theme-dark .gitp-btn.gitp-primary:hover:not(:disabled) { filter: brightness(0.88); }

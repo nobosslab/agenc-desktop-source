@@ -31,7 +31,7 @@ export function GitDiffPane({ cwd, head, chat, running, children }: {
       <Select ariaLabel="Diff scope" value={scope} options={scopes} onChange={setScope} /></div>
     {scope === "uncommitted" ? children : scope === "turn" || scope === "call" ?
       <TurnDiffs chat={chat} running={running} byCall={scope === "call"} /> :
-      scope === "commit" ? <CommitDiffs key={head} cwd={cwd} /> :
+      scope === "commit" ? <CommitDiffs key={`${cwd}:${head}`} cwd={cwd} /> :
       <HistoricalFiles key={head} cwd={cwd} />}
   </section>;
 }
@@ -42,22 +42,35 @@ function CommitDiffs({ cwd }: { cwd: string }) {
   const [more, setMore] = useState(false);
   const [id, setId] = useState("");
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [retrying, setRetrying] = useState(false);
   useEffect(() => {
     let live = true;
     setMore(false);
     window.agenc.gitPanelLog(cwd, offset).then(page => {
       if (!live) return;
-      setEntries(old => offset === 0 ? page : [...old, ...page]);
+      // A commit made since the last page moves every row down, so this page can start with rows already shown.
+      setEntries(old => offset === 0 ? page : [...old, ...page.filter(entry => !old.some(row => row.id === entry.id))]);
       setMore(page.length === 50);
-    }).catch(() => { if (live) setError("Could not read commit history."); });
+      setError("");
+    }).catch(() => { if (live) setError("Could not read commit history."); })
+      .finally(() => { if (live) setRetrying(false); });
     return () => { live = false; };
-  }, [cwd, offset]);
+  }, [cwd, offset, attempt]);
+  const retry = () => {
+    if (retrying) return;
+    setRetrying(true);
+    setAttempt(attempt + 1);
+  };
   const commit = id || entries[0]?.id;
   return <>
     {entries.length > 0 && <Select ariaLabel="Commit to review" value={commit!} onChange={setId}
       options={entries.map(entry => ({ value: entry.id, label: entry.id.slice(0, 8) + " " + entry.subject }))} />}
-    {more && <button type="button" className="gitp-btn" onClick={() => setOffset(entries.length)}>Older commits</button>}
+    {/* Gone in the same step, so a quick second click cannot skip a page. */}
+    {more && <button type="button" className="gitp-btn" onClick={() => { setMore(false); setOffset(offset + 50); }}>Older commits</button>}
     {error && <p className="gitp-note" role="status">{error}</p>}
+    {/* aria-disabled, not disabled: the button keeps focus for another try. */}
+    {error && <button type="button" className="gitp-btn" aria-disabled={retrying} onClick={retry}>{retrying ? "Retrying" : "Retry"}</button>}
     {commit ? <HistoricalFiles key={commit} cwd={cwd} commit={commit} /> : !error && <p className="gitp-note">No commits</p>}
   </>;
 }

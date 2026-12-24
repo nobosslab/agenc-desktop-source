@@ -1620,7 +1620,21 @@ export function Composer({
     }
   }
 
-  const removeAttachment = (path: string): void => {
+  // Set by a removal until the next new key press, see composer-inner below.
+  const removeKeyHeldRef = useRef(false);
+
+  const removeAttachment = (path: string, button: HTMLButtonElement): void => {
+    // The focused button is about to go. Hand its focus on now, once: nothing
+    // is left waiting that a later render or another chat could set off.
+    if (document.activeElement === button) {
+      const buttons = Array.from(button.closest(".composer-attachments")
+        ?.querySelectorAll<HTMLButtonElement>(".composer-attachment-x") ?? []);
+      const index = buttons.indexOf(button);
+      const next = buttons[index + 1] ?? buttons[index - 1];
+      if (next !== undefined) next.focus();
+      else focusMessage();
+      removeKeyHeldRef.current = true;
+    }
     transcriptionGenerationsRef.current.invalidate(path);
     const nextSizes = { ...attachmentSizesRef.current };
     delete nextSizes[path];
@@ -1859,7 +1873,19 @@ export function Composer({
         />
       )}
       {!parity && workspace !== undefined && <WorkspaceChip config={workspace} compact={false} />}
-      <div className={`composer-inner${dropActive ? " drop-active" : ""}`}>
+      <div
+        className={`composer-inner${dropActive ? " drop-active" : ""}`}
+        onKeyDownCapture={(event) => {
+          // The Enter that removed a file repeats while it is held, now on the
+          // next Remove or in the message. It must not remove or send that too.
+          // Only Enter: another key held after a removal still repeats in the message.
+          if (!event.repeat) removeKeyHeldRef.current = false;
+          else if (event.key === "Enter" && removeKeyHeldRef.current) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
+      >
         {dropActive && (
           <div className="composer-drop-target" aria-hidden="true">
             Drop to attach
@@ -1925,7 +1951,7 @@ export function Composer({
                   type="button"
                   title="Remove"
                   aria-label={parity ? `Remove ${pictureName(path)}` : undefined}
-                  onClick={() => removeAttachment(path)}
+                  onClick={(event) => removeAttachment(path, event.currentTarget)}
                 >
                   <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
                     <path d="m4.5 4.5 7 7M11.5 4.5l-7 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />

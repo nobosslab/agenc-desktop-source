@@ -72,6 +72,21 @@ export function fixedShortcuts(platform: string) {
   };
 }
 
+/** Lower case, single spaces, and the apostrophe and dash of a keyboard. */
+const plain = (text: string) => text.toLowerCase().replace(/’/g, "'").replace(/–/g, "-").replace(/\s+/g, " ").trim();
+
+/** Keeps the shortcuts whose name or one displayed chord contains the query, in their order, and the groups that have any. */
+export function filterShortcutGroups(groups: readonly ShortcutGroup[], query: string): readonly ShortcutGroup[] {
+  const words = plain(query);
+  // The sheet draws a chord as separate keys: "ctrl+k", "ctrl + k" and "ctrl k" are the same. A plus alone is the + key.
+  const keys = words === "+" ? words : words.replace(/ ?\+ ?/g, " ");
+  return groups.map(group => ({
+    ...group,
+    shortcuts: group.shortcuts.filter(({ name, chords }) =>
+      plain(name).includes(words) || chords.some(chord => plain(chord.join(" ")).includes(keys))),
+  })).filter(group => group.shortcuts.length > 0);
+}
+
 /** Settings edits the same rows the sheet describes. Resolve live choices only when rendering. */
 export function shortcutGroups(settings: ShortcutPreferences, platform: string): ShortcutGroup[] {
   const primary = (key: string) => acceleratorParts(`CommandOrControl+${key}`, platform);

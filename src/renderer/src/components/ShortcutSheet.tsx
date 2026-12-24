@@ -1,7 +1,10 @@
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
-import { isShortcutSheetKey, shortcutGroups, type Chords } from "../keyboardShortcuts.js";
+import {
+  EDITABLE_SHORTCUTS, SHORTCUT_ROWS, filterShortcutGroups, isShortcutSheetKey, sheetKeys, shortcutGroups, type Chords,
+} from "../keyboardShortcuts.js";
 import type { AppSettings } from "../settings.js";
+import { matchesShortcut } from "../shortcutValidation.js";
 import { visibleOverlay } from "../typeToComposer.js";
 import { ChatDialog } from "./ModalOverlay.js";
 import "./shortcut-sheet.css";
@@ -22,23 +25,56 @@ export function ShortcutKeys({ chords }: { chords: Chords }): ReactNode {
 }
 
 function ShortcutSheet({ settings, onClose }: { settings: AppSettings; onClose: () => void }): ReactNode {
-  const groups = shortcutGroups(settings, window.agenc.platform);
+  const { platform } = window.agenc;
+  const [query, setQuery] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const groups = filterShortcutGroups(shortcutGroups(settings, platform), query);
+  const search = (value: string): void => {
+    setQuery(value);
+    // The first match must not stay above a list that was scrolled down.
+    if (list.current) list.current.scrollTop = 0;
+  };
+  const clear = (): void => {
+    search("");
+    field.current?.focus();
+  };
+  // By now showModal() has given the focus to the Close button.
+  useEffect(() => field.current?.focus(), []);
   return (
     <ChatDialog label="Keyboard shortcuts" className="shortcut-sheet" onClose={onClose}>
       <div className="shortcut-sheet-content" onClick={event => event.stopPropagation()}
         onKeyDown={event => {
           // Keep the chat, menus and Settings underneath the dialog from handling its keys.
           event.stopPropagation();
-          if (event.key === "Escape" && !event.nativeEvent.isComposing) {
-            event.preventDefault();
-            onClose();
-          }
+          if (event.key !== "Escape") return;
+          // The browser closes a dialog on Escape by itself, also while an input method composes in the field.
+          event.preventDefault();
+          if (event.nativeEvent.isComposing) return;
+          // As in the Settings search: the first Escape in the field clears it.
+          if (query !== "" && event.target === field.current) clear();
+          else onClose();
         }}>
         <header>
           <h2>Keyboard shortcuts</h2>
           <button type="button" className="btn-secondary" aria-label="Close keyboard shortcuts" onClick={onClose}>Close</button>
         </header>
-        <div className="shortcut-sheet-list" tabIndex={0} role="region" aria-label="Shortcut groups">
+        <div className="shortcut-sheet-search">
+          <input ref={field} type="search" aria-label="Search shortcuts" placeholder="Search by action or keys"
+            autoComplete="off" spellCheck={false} value={query} onChange={event => search(event.target.value)}
+            onKeyDown={event => {
+              // The app menu runs its shortcuts unless the page takes the key. Looking one up must not run it.
+              if (EDITABLE_SHORTCUTS.some(({ setting, fallback }) =>
+                matchesShortcut(settings[setting] || fallback, event, platform))) event.preventDefault();
+            }} />
+        </div>
+        <div ref={list} className={`shortcut-sheet-list${query.trim() ? " is-searching" : ""}`} tabIndex={0} role="region" aria-label="Shortcut groups">
+          <div role="status">
+            {groups.length === 0 && <p>
+              No shortcuts match. Try an action such as “{SHORTCUT_ROWS.newSession.name}” or keys such as {sheetKeys(platform).join("+")}.
+            </p>}
+          </div>
+          {groups.length === 0 && <button type="button" className="btn-secondary" onClick={clear}>Clear search</button>}
           <div className="shortcut-sheet-columns">
             {groups.map(group => (
               <section key={group.title}>

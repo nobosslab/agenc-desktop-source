@@ -4,7 +4,7 @@ import type { UsageInfo } from "../../../shared/types.js";
 import { deepSeekTurnEstimate } from "../sessionUsage.js";
 import type { SessionSpend } from "../store.js";
 import { formatCount } from "../store.js";
-import { inspectChatContext, inspectContext } from "../contextInspection.js";
+import { inspectChatContext, inspectContext, orderContextSources, type ContextSourceOrder } from "../contextInspection.js";
 import type { ChatContextUsage, OutsideChatUsage, PlanWindow } from "../../../shared/chatUsage.js";
 import { compactComposerModelLabel } from "../modelCatalog.js";
 import { useBrowserSuspension } from "../useBrowserSuspension.js";
@@ -13,6 +13,12 @@ import { OutsideSessionUsage, UsageByModel } from "./OutsideSessionUsage.js";
 import { DeepSeekLimits } from "./DeepSeekLimits.js";
 import { timelineEnabled } from "../timeline.js";
 import "./context-polish.css";
+
+const SOURCE_ORDERS: readonly { readonly value: ContextSourceOrder; readonly label: string }[] = [
+  { value: "original", label: "Original order" },
+  { value: "tokens", label: "Largest token estimate" },
+  { value: "count", label: "Highest count" },
+];
 
 const tokens = (value: number | null | undefined): string => value == null ? "Not measured" : formatCount(value);
 function cost(usage: UsageInfo | null): string {
@@ -64,6 +70,7 @@ export function TokenCorePanel({ sessionId, connectionGeneration, model, provide
   const callbackRef = useRef({ onClose, onUsageSnapshot });
   callbackRef.current = { onClose, onUsageSnapshot };
   const [sourcesOpen, setSourcesOpen] = useState(false);
+  const [sourceOrder, setSourceOrder] = useState<ContextSourceOrder>("original");
   const [revision, setRevision] = useState(0);
   const ownUsage = outsideUsage !== undefined;
   // The picker's Usage row hides a window whose reset has passed; so does this.
@@ -200,9 +207,13 @@ export function TokenCorePanel({ sessionId, connectionGeneration, model, provide
         </button>}
         {!outside && sourcesOpen && <div id={sourcesId} className="tcore-sources">
           {!look && <p className="tcore-note">Inventory estimates use a different counting method. They are not billing totals or a breakdown of the reported meter.</p>}
+          {/* Also while a loading or failed refresh has emptied the list, so the choice keeps its place and the focus. */}
+          {(context.sources.length > 0 || status !== "ready") && <div className="tcore-sort" role="group" aria-label="Sort estimated sources">
+            {SOURCE_ORDERS.map(({ value, label }) => <button type="button" key={value} aria-pressed={sourceOrder === value} onClick={() => setSourceOrder(value)}>{label}</button>)}
+          </div>}
           {context.sources.length > 0 ? <>
             <div className="tcore-thead"><span>Source</span><span>Est. tokens</span><span>Count</span></div>
-            {context.sources.map(source => <div className="tcore-row" key={source.id}>
+            {orderContextSources(context.sources, sourceOrder).map(source => <div className="tcore-row" key={source.id}>
               <span className="tcore-rlabel"><span className="tcore-dot" style={{ background: source.color }} /><span className="tcore-rtext">{source.label}</span></span>
               <span className="tcore-rval">{formatCount(source.tokens)}</span><span className="tcore-rshare">{source.count ?? "·"}</span>
             </div>)}

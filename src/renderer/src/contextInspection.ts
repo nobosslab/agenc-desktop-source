@@ -61,6 +61,17 @@ export interface EstimatedContextSource {
   readonly color: string;
 }
 
+export type ContextSourceOrder = "original" | "tokens" | "count";
+
+/** The sources in the chosen order. Sorts a copy, and ties keep their original order because the sort is stable. */
+export function orderContextSources(
+  sources: readonly EstimatedContextSource[], order: ContextSourceOrder,
+): readonly EstimatedContextSource[] {
+  if (order === "original") return sources;
+  // A known count is never negative, so -1 puts a missing one after zero.
+  return [...sources].sort((a, b) => order === "tokens" ? b.tokens - a.tokens : (b.count ?? -1) - (a.count ?? -1));
+}
+
 const count = (value: number): number => Number.isFinite(value) ? Math.max(0, value) : 0;
 
 /** Estimates explain the inventory, not the provider's tokenization or billing. */

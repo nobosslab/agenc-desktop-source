@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MarketError, marketCall, showMadeCard } from "../../market.js";
 import { readHeldPart } from "./HeldResult.js";
 import { verifyFileBytes } from "./readDeliveryPart.js";
@@ -22,16 +22,41 @@ export function OwnDelivery({ agentId, task, claimId, previousTextHash, refresh,
   const setText = (value: string) => { edit(value); remember?.(value); };
   const action = useAction(refresh);
   const bytes = new TextEncoder().encode(text).length;
+  const field = useRef<HTMLTextAreaElement>(null);
+  /** Loading would replace written text: the person chooses first, and the buttons above the question wait. */
+  const [asking, setAsking] = useState(false);
+  const loading = useRef(false);
+  const answered = useRef(false);
+  const answer = () => { answered.current = true; setAsking(false); };
+  useEffect(() => {
+    if (!answered.current || asking || action.busy) return;
+    answered.current = false;
+    // The answered question took the focus with it. Back to the text, unless the person went elsewhere meanwhile.
+    const at = document.activeElement;
+    if (!at || at === document.body || !document.body.contains(at)) field.current?.focus();
+  }, [asking, action.busy]);
+  const loadPrevious = () => {
+    // A second click can land before the busy state is drawn.
+    if (!previousTextHash || loading.current) return;
+    loading.current = true;
+    void action.run(async () => {
+      const { buffer } = await readHeldPart(agentId, task, previousTextHash, "previous");
+      await verifyFileBytes(buffer, { sha256: previousTextHash, bytes: buffer.length });
+      const previous = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(buffer);
+      // Closed meanwhile: the kept draft may already have newer words, written in an editor opened since.
+      if (field.current) setText(previous);
+    }).finally(() => { loading.current = false; });
+  };
   return (
     <div className="market-own-delivery">
       <label className="market-field">
         Your delivery
-        <textarea className="market-textarea" autoFocus value={text} rows={6} disabled={action.busy} onChange={(event) => setText(event.currentTarget.value)} />
+        <textarea ref={field} className="market-textarea" autoFocus value={text} rows={6} disabled={action.busy} onChange={(event) => setText(event.currentTarget.value)} />
         <small className={bytes > MOST ? "market-error" : undefined}>{bytes.toLocaleString("en-US")} of 100,000 bytes</small>
         <small>This is handed in instead of what your agent makes, and your agent stops working on it. Nothing is sent before your yes.</small>
       </label>
       <div className="market-actions">
-        <button type="button" className="market-button market-button-primary" disabled={stale || action.busy || !text.trim() || bytes > MOST}
+        <button type="button" className="market-button market-button-primary" disabled={stale || action.busy || asking || !text.trim() || bytes > MOST}
           onClick={() => void action.run(async () => {
             const saved = await marketCall("work.write", { agentId, task, text, ...(claimId && { claimId }) });
             if (!/^[0-9a-f]{64}$/.test(saved?.hash)) {
@@ -53,14 +78,20 @@ export function OwnDelivery({ agentId, task, claimId, previousTextHash, refresh,
           }).then(showMadeCard)}>
           Review submission
         </button>
-        {previousTextHash && <button type="button" className="market-button" disabled={stale || action.busy}
-          onClick={() => void action.run(async () => {
-            const { buffer } = await readHeldPart(agentId, task, previousTextHash, "previous");
-            await verifyFileBytes(buffer, { sha256: previousTextHash, bytes: buffer.length });
-            setText(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(buffer));
-          })}>Load previous text</button>}
-        <button type="button" className="market-button" disabled={action.busy} onClick={onClose}>Cancel</button>
+        {previousTextHash && <button type="button" className="market-button" disabled={stale || action.busy || asking}
+          onClick={() => { if (text) setAsking(true); else loadPrevious(); }}>Load previous text</button>}
+        <button type="button" className="market-button" disabled={action.busy || asking} onClick={onClose}>Cancel</button>
       </div>
+      {asking && <div className="market-warn-box" role="group" aria-label="Replace your draft with the previous text?"
+        onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); answer(); } }}>
+        <strong>Replace your draft with the previous text?</strong>
+        <span>What you wrote here will be gone.</span>
+        <div className="market-actions">
+          <button type="button" className="market-button" autoFocus onClick={answer}>Keep my draft</button>
+          <button type="button" className="market-button market-button-danger" disabled={stale || !previousTextHash}
+            onClick={() => { answer(); loadPrevious(); }}>Replace my draft</button>
+        </div>
+      </div>}
       <ActionError error={action.error} detail={action.detail} />
     </div>
   );

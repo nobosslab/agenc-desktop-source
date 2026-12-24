@@ -54,6 +54,10 @@ html:root :is(.market-workspace, .market-toast) :is(button, input, textarea, sel
 .market-mode button:hover:not(:disabled) { color: var(--text); }
 .market-mode button[aria-pressed="true"] { background: var(--bg); border-color: var(--border-hover); color: var(--text); font-weight: 500; }
 .market-mode button:disabled { cursor: default; opacity: .6; }
+/* Above a job's messages the choices keep their own width. The card is no scroll container then (clip, not hidden),
+   so it grows past its proportions and their row pushes no button out of it. */
+.market-card > .market-mode { align-self: flex-start; }
+.market-card:has(> .market-mode) { overflow: clip; }
 
 /* Keep the four destinations in reach when scrolling long job lists. */
 .market-nav {

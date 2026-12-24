@@ -25,6 +25,8 @@ export function PictureViewer({ paths, initial, initialIndex, onClose, resolveSr
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [broken, setBroken] = useState(false);
   const [status, setStatus] = useState("");
+  // Moves on with every copy or save and with every picture shown, so a late result finds its turn is over.
+  const turn = useRef(0);
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const anchor = useRef<{ x: number; y: number; fx: number; fy: number } | null>(null);
   const navigate = useCallback((step: number) => {
@@ -39,6 +41,7 @@ export function PictureViewer({ paths, initial, initialIndex, onClose, resolveSr
     return () => { element?.close(); if (previous instanceof HTMLElement) previous.focus(); };
   }, []);
   useLayoutEffect(() => {
+    turn.current++;
     setZoom(1); setBroken(false); setStatus(""); setSize({ width: 0, height: 0 });
     viewport.current?.scrollTo(0, 0);
   }, [index, path]);
@@ -90,23 +93,29 @@ export function PictureViewer({ paths, initial, initialIndex, onClose, resolveSr
     return () => box.removeEventListener("wheel", wheel);
   }, [zoom, magnify, navigate]);
 
+  function startReport() {
+    const own = ++turn.current;
+    return (notice: string) => { if (own === turn.current) setStatus(notice); };
+  }
   async function copy() {
     const img = image.current, box = viewport.current;
     if (!img || !box) return;
     const a = img.getBoundingClientRect(), b = box.getBoundingClientRect();
     const x = (Math.max(a.left, b.left) + Math.min(a.right, b.right)) / 2;
     const y = (Math.max(a.top, b.top) + Math.min(a.bottom, b.bottom)) / 2;
-    try { await window.agenc.copyPictureAt(x, y); setStatus("Copied"); }
-    catch { setStatus("Could not copy picture"); }
+    const report = startReport();
+    try { await window.agenc.copyPictureAt(x, y); report("Copied"); }
+    catch { report("Could not copy picture"); }
   }
   async function save() {
+    const report = startReport();
     try {
       const blob = path.startsWith("blob:") ? await (await fetch(path)).blob() : null;
       const saved = blob
         ? await window.agenc.savePicture(new Uint8Array(await blob.arrayBuffer()), blob.type)
         : await window.agenc.savePicture(path);
-      if (saved) setStatus("Saved");
-    } catch { setStatus("Could not save picture"); }
+      if (saved) report("Saved");
+    } catch { report("Could not save picture"); }
   }
   return createPortal(<dialog className="tl-viewer" ref={dialog} aria-label={`Picture: ${pictureName(path)}`}
     onCancel={event => { event.preventDefault(); onClose(); }}

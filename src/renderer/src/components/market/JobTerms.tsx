@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { JobTerms } from "../../../../vendor/agenc-wallet/types.js";
 import { asksAbility, durationWords, reputationWords, requiredAbilityWords, whenWords } from "./plainWords.js";
 import { clockChangeNote, deadlineFromLocal, deadlineToLocal } from "./localDeadline.js";
@@ -6,16 +6,22 @@ import { hasNamedFiles } from "./MissingDeliveryFiles.js";
 import { MarketSelect } from "./parts.js";
 import type { PublicFields } from "./marketDraftStore.js";
 
+/** The most checks one job takes. */
+const MAX_CHECKS = 8;
+
+/** The checks as they are sent, one per line without the blank ones. The count at the field reads this same list. */
+const acceptanceChecks = (criteria: string): string[] => criteria.split("\n").map(line => line.trim()).filter(Boolean);
+
 export function useBriefFields(saved?: PublicFields) {
   const [criteria, setCriteria] = useState(saved?.criteria ?? "");
   const [date, setDate] = useState(saved?.date ?? "");
   const [entry, setEntry] = useState({ reviewText: saved?.reviewText ?? "1", reviewUnit: saved?.reviewUnit ?? "86400" });
   const review = toSeconds(entry.reviewText, entry.reviewUnit);
-  const acceptance = criteria.split("\n").map(line => line.trim()).filter(Boolean);
+  const acceptance = acceptanceChecks(criteria);
   const deadline = date ? Date.parse(date + "Z") / 1000 : undefined;
   const valid = (deadline === undefined || Number.isSafeInteger(deadline) && deadline > Date.now() / 1000)
     && reviewTime(review) !== null
-    && acceptance.length <= 8 && acceptance.every(line => line.length <= 300);
+    && acceptance.length <= MAX_CHECKS && acceptance.every(line => line.length <= 300);
   const problem = valid ? null : briefProblem(deadline, acceptance);
   return {
     criteria, setCriteria, date, setDate, review, entry, valid, problem,
@@ -28,7 +34,7 @@ export function useBriefFields(saved?: PublicFields) {
 export function briefProblem(deadline: number | undefined, acceptance: readonly string[], nowSecs: number = Date.now() / 1000): string {
   if (deadline !== undefined && !Number.isSafeInteger(deadline)) return "The deadline is not a date. Pick one again.";
   if (deadline !== undefined && deadline <= nowSecs) return "The deadline has passed. Pick a later one.";
-  if (acceptance.length > 8) return "Give at most 8 checks.";
+  if (acceptance.length > MAX_CHECKS) return `Give at most ${MAX_CHECKS} checks.`;
   if (acceptance.some(line => line.length > 300)) return "Keep each check under 300 characters.";
   return "Pick a time to review of up to 7 days.";
 }
@@ -107,11 +113,16 @@ export function BriefFields({ fields, busy, hire, contest, namedFiles }: {
   fields: ReturnType<typeof useBriefFields>; busy: boolean; hire?: boolean; contest?: boolean; namedFiles?: boolean;
 }) {
   const warning = !contest && namedFiles && shortReviewWarning(Number(fields.review));
+  const countId = useId();
   return <>
-    <label className="market-field">Acceptance criteria (one check per line)
-      <textarea className="market-textarea" rows={2} maxLength={8000} value={fields.criteria} disabled={busy}
-        onChange={event => fields.setCriteria(event.target.value)} />
-    </label>
+    <div className="market-field">
+      <label className="market-field">Acceptance criteria (one check per line)
+        <textarea className="market-textarea" rows={2} maxLength={8000} value={fields.criteria} disabled={busy} aria-describedby={countId}
+          onChange={event => fields.setCriteria(event.target.value)} />
+      </label>
+      {/* Read out with the field, not after each key, so no live region. Too many checks still raise the alert below. */}
+      <span id={countId}>{`${acceptanceChecks(fields.criteria).length} of ${MAX_CHECKS} checks used`}</span>
+    </div>
     <DeadlineField kept={fields.date} busy={busy} onKept={fields.setDate} />
     {hire && <p className="market-muted">Leave the deadline blank to use the service's delivery period.</p>}
     {fields.problem !== null && <p role="alert" className="market-warn">{fields.problem}</p>}

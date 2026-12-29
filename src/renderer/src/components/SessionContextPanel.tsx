@@ -190,7 +190,8 @@ export function TokenCorePanel({ sessionId, connectionGeneration, model, provide
         <div className="tcore-capacity"><strong>{tokens(context.used)}</strong><span> / {context.window === null ? "unknown limit" : `${formatCount(context.window)} tokens`}</span></div>
         <div className="tcore-track" role="meter" aria-label="Context window used" aria-valuemin={0}
           aria-valuemax={100} {...(context.fraction === null ? {} : { "aria-valuenow": Math.round(context.fraction * 100) })}
-          aria-valuetext={context.used === null ? "Not measured" : `${tokens(context.used)} of ${tokens(context.window)} tokens`}>
+          aria-valuetext={context.used === null ? "Not measured"
+            : `${tokens(context.used)} of ${tokens(context.window)} tokens${context.kind === "estimated" ? ", estimated" : ""}`}>
           {context.fraction !== null && <span className="tcore-used" style={{ transform: `scaleX(${context.fraction})` }} />}
         </div>
         <div className="tcore-available"><span>Available</span><span>{context.free === null ? "Unknown" : `${formatCount(context.free)} tokens`}</span></div>

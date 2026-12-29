@@ -115,16 +115,26 @@ it("is offered only by a wallet that can take it, and never on an expired claim"
 it("counts a full paste in UTF-8 bytes and never submits a clipped or blank delivery", async () => {
   const view = await mount(held(), true);
   const disabled = () => buttonNamed(dom, "Review submission")!.hasAttribute("disabled");
+  const counter = () => view.box.querySelector(".market-own-delivery")!.querySelector("small")!.textContent;
   try {
     await view.press("Write the delivery myself");
     await view.type("   ");
     expect(disabled()).toBe(true);
     await view.type("é".repeat(50_000));
     expect(disabled()).toBe(false);
+    expect(counter()).toBe("100,000 of 100,000 bytes");
     await view.type("é".repeat(50_000) + " ");
     expect(disabled()).toBe(true);
+    expect(counter()).toBe("100,001 of 100,000 bytes. Remove 1 byte.");
     expect(view.box.querySelector("textarea")!.hasAttribute("maxlength")).toBe(false);
     expect(view.box.textContent).toContain("100,000 bytes");
+    await view.type("a".repeat(99_998) + "🙂");
+    expect(counter()).toBe("100,002 of 100,000 bytes. Remove 2 bytes.");
+    expect(disabled()).toBe(true);
+    await view.type("a".repeat(99_996) + "🙂");
+    expect(counter()).toBe("100,000 of 100,000 bytes");
+    expect(disabled()).toBe(false);
+    expect(view.sent()).toEqual([]);
   } finally { await view.unmount(); }
 });
 

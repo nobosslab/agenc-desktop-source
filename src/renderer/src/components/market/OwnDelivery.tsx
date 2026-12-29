@@ -22,12 +22,16 @@ export function OwnDelivery({ agentId, task, claimId, previousTextHash, refresh,
   const setText = (value: string) => { edit(value); remember?.(value); };
   const action = useAction(refresh);
   const bytes = new TextEncoder().encode(text).length;
+  const excess = bytes - MOST;
   return (
     <div className="market-own-delivery">
       <label className="market-field">
         Your delivery
         <textarea className="market-textarea" autoFocus value={text} rows={6} disabled={action.busy} onChange={(event) => setText(event.currentTarget.value)} />
-        <small className={bytes > MOST ? "market-error" : undefined}>{bytes.toLocaleString("en-US")} of 100,000 bytes</small>
+        <small className={bytes > MOST ? "market-error" : undefined}>
+          {bytes.toLocaleString("en-US")} of 100,000 bytes
+          {excess > 0 && `. Remove ${excess.toLocaleString("en-US")} ${excess === 1 ? "byte" : "bytes"}.`}
+        </small>
         <small>This is handed in instead of what your agent makes, and your agent stops working on it. Nothing is sent before your yes.</small>
       </label>
       <div className="market-actions">

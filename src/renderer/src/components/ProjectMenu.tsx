@@ -1,6 +1,7 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { timelineEnabled } from "../timeline.js";
+import { rootZoom } from "./selectMenuPlacement.js";
 
 export const PROJECT_MENU_ID = "sidebar-project-menu";
 
@@ -115,10 +116,25 @@ export function ProjectMenu({
     };
   }, [trigger]);
 
-  const position = {
-    top: Math.min(anchor.top, window.innerHeight - (cwd === null ? 8 : 132)),
-    left: anchor.left,
-  };
+  const [position, setPosition] = useState(anchor);
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
+    if (menu === null) return;
+    const place = (): void => {
+      const gap = 8;
+      const zoom = typeof getComputedStyle === "function" ? rootZoom() : 1;
+      // Layout dimensions ignore the scale of the opening animation.
+      const width = menu.offsetWidth || menu.getBoundingClientRect().width / zoom;
+      const height = menu.offsetHeight || menu.getBoundingClientRect().height / zoom;
+      setPosition({
+        left: Math.max(gap, Math.min(anchor.left / zoom, window.innerWidth / zoom - width - gap)),
+        top: Math.max(gap, Math.min(anchor.top / zoom, window.innerHeight / zoom - height - gap)),
+      });
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [anchor.left, anchor.top, cwd]);
 
   return createPortal(
     <div

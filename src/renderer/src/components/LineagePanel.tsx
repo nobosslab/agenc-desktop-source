@@ -102,7 +102,8 @@ export function shortUsage(node: Pick<LineageNode, "usage">): string {
   const { usage } = node;
   if (usage.mark === "missing") return "not reported";
   const tokens = usage.total ?? ((usage.input ?? 0) + (usage.output ?? 0));
-  const short = tokens >= 1_000_000 ? `${(tokens / 1_000_000).toFixed(1)}M` : tokens >= 1000 ? `${(tokens / 1000).toFixed(1)}k` : String(tokens);
+  // At one decimal place, 999,950 is the first count that would read 1000.0k.
+  const short = tokens >= 999_950 ? `${(tokens / 1_000_000).toFixed(1)}M` : tokens >= 1000 ? `${(tokens / 1000).toFixed(1)}k` : String(tokens);
   // The cost carries its own mark when it differs (Claude Code's own estimate next to reported tokens).
   const costMark = usage.costMark !== undefined && usage.costMark !== usage.mark ? ` ${usage.costMark}` : "";
   const cost = usage.costUsd !== undefined ? ` · $${usage.costUsd.toFixed(usage.costUsd < 0.01 ? 4 : 2)}${costMark}` : "";

@@ -319,6 +319,22 @@ describe("the lineage tree", () => {
     expect(chatUsage([turn, estimated])).toMatchObject({ input: 105, output: 25, mark: "estimated" });
   });
 
+  it.each([
+    [999_900, "999.9k"],
+    [999_949, "999.9k"],
+    [999_950, "1.0M"],
+    [999_999, "1.0M"],
+    [1_000_000, "1.0M"],
+  ] as const)("uses the rounded unit for %i lineage tokens", (total, label) => {
+    expect(shortUsage({ usage: { total, mark: "reported" } })).toBe(`${label} tokens · reported`);
+  });
+
+  it("keeps the marks and cost on a rounded sum and leaves missing usage alone", () => {
+    expect(shortUsage({ usage: { input: 999_900, output: 99, mark: "estimated", costUsd: 1.25, costMark: "reported" } }))
+      .toBe("1.0M tokens · estimated · $1.25 reported");
+    expect(shortUsage({ usage: { mark: "missing" } })).toBe("not reported");
+  });
+
   it("draws the panel: one row per node, indented, current marked, usage with its mark", () => {
     const rows = buildLineage({ focus: "fork", chats, edges, turns: { fork: [turn] } });
     const html = renderToStaticMarkup(createElement(LineagePanel, { rows, focusId: "fork", onOpen: () => {}, onClose: () => {} }));

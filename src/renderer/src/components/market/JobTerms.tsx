@@ -29,8 +29,10 @@ export function useBriefFields(saved?: PublicFields) {
 export function briefProblem(deadline: number | undefined, acceptance: readonly string[], nowSecs: number = Date.now() / 1000): string {
   if (deadline !== undefined && !Number.isSafeInteger(deadline)) return "The deadline is not a date. Pick one again.";
   if (deadline !== undefined && deadline <= nowSecs) return "The deadline has passed. Pick a later one.";
-  if (acceptance.length > 8) return "Give at most 8 checks.";
-  if (acceptance.some(line => line.length > 300)) return "Keep each check under 300 characters.";
+  const checks = acceptance.filter(line => line.trim() !== "");
+  if (checks.length > 8) return "Give at most 8 checks.";
+  const oversized = checks.findIndex(line => line.length > 300);
+  if (oversized !== -1) return `Shorten check ${oversized + 1} to 300 characters or fewer.`;
   return "Pick a time to review of up to 7 days.";
 }
 

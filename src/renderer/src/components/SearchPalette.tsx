@@ -144,7 +144,7 @@ export function SearchPalette({
                 <span className="search-title">{labelOf(session)}</span>
                 {archived && <span className="archived-tag">Archived</span>}
                 <span className="search-sub">
-                  {(session.cwd ?? "").split("/").filter(Boolean).pop() ?? ""}
+                  {(session.cwd ?? "").split(/[\\/]/).filter(Boolean).pop() ?? ""}
                 </span>
               </button>
             );

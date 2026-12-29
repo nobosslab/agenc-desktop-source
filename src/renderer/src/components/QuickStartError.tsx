@@ -17,11 +17,13 @@ export function QuickStartError({
   readonly onDismiss: () => void;
 }): ReactNode {
   const [restarting, setRestarting] = useState(false);
+  const [failedFor, setFailedFor] = useState<typeof error | null>(null);
+  const restartFailed = failedFor === error;
   const message = typeof error === "string" ? error.replace(ipcWrapper, "") : error.text;
   const daemonStuck = /timed out|in-flight|queued requests/i.test(typeof error === "string" ? message : error.raw.replace(ipcWrapper, ""));
   const action = typeof error === "string" ? undefined : error.action;
   return (
-    <div className="quickstart-error">
+    <div className="quickstart-error" style={restartFailed ? { flexWrap: "wrap" } : undefined}>
       <span className="quickstart-error-text" role={timelineEnabled() ? "alert" : undefined}>{message}</span>
       {action !== undefined && (
         <button type="button" className="btn-secondary" onClick={() => { onDismiss(); action.run(); }}>
@@ -33,11 +35,11 @@ export function QuickStartError({
           className="btn-secondary"
           disabled={restarting}
           onClick={() => {
+            setFailedFor(null);
             setRestarting(true);
             void window.agenc
               .restartDaemon()
-              .then(() => onDismiss())
-              .catch(() => {})
+              .then(() => onDismiss(), () => setFailedFor(error))
               .finally(() => setRestarting(false));
           }}
         >
@@ -47,6 +49,11 @@ export function QuickStartError({
       <button className="btn-secondary" onClick={onDismiss}>
         Dismiss
       </button>
+      {restartFailed && (
+        <span role="alert" style={{ flexBasis: "100%", textAlign: "center" }}>
+          Could not restart the daemon. Try again.
+        </span>
+      )}
     </div>
   );
 }
